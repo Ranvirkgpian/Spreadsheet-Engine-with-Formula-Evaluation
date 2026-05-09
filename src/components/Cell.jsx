@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, useCallback, memo } from 'react';
 
-const Cell = memo(function Cell({ cellId, data, isSelected, onSelect, onCommit }) {
-  const [editing, setEditing] = useState(false);
-  const [editValue, setEditValue] = useState('');
+const Cell = memo(function Cell({ cellId, data, isSelected, onSelect, onCommit, isEditing, setEditingCell, editValue, setEditValue, setCursorPosition }) {
   const inputRef = useRef(null);
 
   const raw = data?.raw ?? '';
@@ -10,64 +8,70 @@ const Cell = memo(function Cell({ cellId, data, isSelected, onSelect, onCommit }
   const error = data?.error ?? null;
 
   useEffect(() => {
-    if (editing && inputRef.current) {
+    if (isEditing && inputRef.current && document.activeElement !== inputRef.current) {
       inputRef.current.focus();
-      inputRef.current.select();
+      // Only select all if we just started editing
+      if (editValue === raw) {
+        inputRef.current.select();
+      }
     }
-  }, [editing]);
+  }, [isEditing, editValue, raw]);
+
+  const updateCursorPosition = useCallback(() => {
+    if (inputRef.current) {
+      setCursorPosition(inputRef.current.selectionStart);
+    }
+  }, [setCursorPosition]);
 
   const handleDoubleClick = useCallback(() => {
-    setEditing(true);
+    setEditingCell(cellId);
     setEditValue(raw);
     onSelect(cellId);
-  }, [raw, cellId, onSelect]);
+  }, [raw, cellId, onSelect, setEditingCell, setEditValue]);
 
   const handleClick = useCallback(() => {
-    if (!editing) {
-      onSelect(cellId);
-    }
-  }, [editing, cellId, onSelect]);
+    onSelect(cellId);
+  }, [cellId, onSelect]);
 
   const handleBlur = useCallback(() => {
-    setEditing(false);
-    if (editValue !== raw) {
-      onCommit(cellId, editValue);
-    }
-  }, [cellId, editValue, raw, onCommit]);
+    // Only commit if we click outside the grid entirely, otherwise the parent handles committing
+    // actually, let's keep it simple: parent handles blur via grid selection, but here we can just do nothing
+    // to avoid committing before the click is handled. Let App handle commit on selection change.
+  }, []);
 
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      setEditing(false);
+      setEditingCell(null);
       if (editValue !== raw) {
         onCommit(cellId, editValue);
       }
     } else if (e.key === 'Escape') {
-      setEditing(false);
-      setEditValue(raw);
+      setEditingCell(null);
+      setEditValue(''); // Not raw, parent won't commit if we just stop editing
     } else if (e.key === 'Tab') {
       e.preventDefault();
-      setEditing(false);
+      setEditingCell(null);
       if (editValue !== raw) {
         onCommit(cellId, editValue);
       }
     }
-  }, [cellId, editValue, raw, onCommit]);
+  }, [cellId, editValue, raw, onCommit, setEditingCell, setEditValue]);
 
   // Handle typing when selected but not editing
   const handleCellKeyDown = useCallback((e) => {
-    if (!editing && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
-      setEditing(true);
+    if (!isEditing && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      setEditingCell(cellId);
       setEditValue(e.key);
-    } else if (!editing && (e.key === 'Enter' || e.key === 'F2')) {
+    } else if (!isEditing && (e.key === 'Enter' || e.key === 'F2')) {
       e.preventDefault();
-      setEditing(true);
+      setEditingCell(cellId);
       setEditValue(raw);
-    } else if (!editing && (e.key === 'Delete' || e.key === 'Backspace')) {
+    } else if (!isEditing && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
       onCommit(cellId, '');
     }
-  }, [editing, raw, cellId, onCommit]);
+  }, [isEditing, raw, cellId, onCommit, setEditingCell, setEditValue]);
 
   const displayText = error
     ? error
@@ -81,18 +85,35 @@ const Cell = memo(function Cell({ cellId, data, isSelected, onSelect, onCommit }
   return (
     <div
       className={`cell ${isSelected ? 'cell--selected' : ''} ${isError ? 'cell--error' : ''} ${isFormula && !isError ? 'cell--formula' : ''}`}
+      onMouseDown={(e) => {
+        // We need to prevent focus loss if another cell is currently being edited
+        // Wait, here we only know if THIS cell is editing.
+        // But App.jsx manages formula insertion, so we don't necessarily want to prevent default here unless we are *in* a formula edit.
+        // Actually, preventing default onMouseDown on ANY cell prevents the active input from losing focus.
+        // We want to prevent default if we are clicking a cell while ANOTHER cell is editing a formula.
+        // Let's rely on the global active element or simply always prevent default on mousedown for the cell itself (not the input).
+        if (e.target.tagName !== 'INPUT') {
+          e.preventDefault();
+        }
+      }}
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       onKeyDown={handleCellKeyDown}
       tabIndex={isSelected ? 0 : -1}
       data-cell-id={cellId}
     >
-      {editing ? (
+      {isEditing ? (
         <input
           ref={inputRef}
           className="cell__input"
           value={editValue}
-          onChange={(e) => setEditValue(e.target.value)}
+          onChange={(e) => {
+            setEditValue(e.target.value);
+            updateCursorPosition();
+          }}
+          onSelect={updateCursorPosition}
+          onKeyUp={updateCursorPosition}
+          onMouseUp={updateCursorPosition}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           spellCheck={false}

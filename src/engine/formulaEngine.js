@@ -497,6 +497,8 @@ export class SpreadsheetEngine {
         if (!this.isValidCell(ref)) {
           throw new Error(`Invalid cell reference: ${ref}`);
         }
+        // Need to evaluate cell correctly if it hasn't been evaluated yet
+        // However, we rely on the dependency graph for correct topological sort
         return this.getCellValue(ref);
       });
 

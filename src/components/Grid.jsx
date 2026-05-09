@@ -8,6 +8,11 @@ export default function Grid({
   onSelect,
   onCommit,
   gridSize,
+  editingCell,
+  setEditingCell,
+  editValue,
+  setEditValue,
+  setCursorPosition,
 }) {
   const gridRef = useRef(null);
   const { cols, rows } = gridSize;
@@ -128,6 +133,11 @@ export default function Grid({
                   isSelected={selectedCell === cellId}
                   onSelect={onSelect}
                   onCommit={onCommit}
+                  isEditing={editingCell === cellId}
+                  setEditingCell={setEditingCell}
+                  editValue={editingCell === cellId ? editValue : ''}
+                  setEditValue={setEditValue}
+                  setCursorPosition={setCursorPosition}
                 />
               );
             })}
