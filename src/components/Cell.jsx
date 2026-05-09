@@ -61,6 +61,7 @@ const Cell = memo(function Cell({ cellId, data, isSelected, onSelect, onCommit, 
   // Handle typing when selected but not editing
   const handleCellKeyDown = useCallback((e) => {
     if (!isEditing && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
       setEditingCell(cellId);
       setEditValue(e.key);
     } else if (!isEditing && (e.key === 'Enter' || e.key === 'F2')) {
