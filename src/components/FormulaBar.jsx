@@ -1,32 +1,34 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-export default function FormulaBar({ selectedCell, cellData, onCommit }) {
+export default function FormulaBar({ selectedCell, cellData, onCommit, editingCell, setEditingCell, editValue, setEditValue, setCursorPosition }) {
   const raw = selectedCell ? (cellData[selectedCell]?.raw ?? '') : '';
   const display = selectedCell ? (cellData[selectedCell]?.display ?? '') : '';
   const error = selectedCell ? (cellData[selectedCell]?.error ?? null) : null;
 
-  const [editing, setEditing] = useState(false);
-  const [editValue, setEditValue] = useState('');
   const inputRef = useRef(null);
 
-  // Sync edit value when cell selection changes or cell data updates externally
-  useEffect(() => {
-    if (!editing) {
-      setEditValue(raw);
+  // Is the formula bar editing the selected cell?
+  const isEditing = editingCell === selectedCell && selectedCell !== null;
+
+  const updateCursorPosition = useCallback(() => {
+    if (inputRef.current) {
+      setCursorPosition(inputRef.current.selectionStart);
     }
-  }, [raw, editing, selectedCell]);
+  }, [setCursorPosition]);
 
   const handleFocus = useCallback(() => {
-    setEditing(true);
-    setEditValue(raw);
-  }, [raw]);
+    if (selectedCell) {
+      setEditingCell(selectedCell);
+      setEditValue(raw);
+    }
+  }, [selectedCell, raw, setEditingCell, setEditValue]);
 
   const commitEdit = useCallback(() => {
-    setEditing(false);
     if (selectedCell && editValue !== raw) {
       onCommit(selectedCell, editValue);
     }
-  }, [selectedCell, editValue, raw, onCommit]);
+    setEditingCell(null);
+  }, [selectedCell, editValue, raw, onCommit, setEditingCell]);
 
   const handleBlur = useCallback(() => {
     commitEdit();
@@ -38,13 +40,13 @@ export default function FormulaBar({ selectedCell, cellData, onCommit }) {
       commitEdit();
       inputRef.current?.blur();
     } else if (e.key === 'Escape') {
-      setEditing(false);
-      setEditValue(raw);
+      setEditingCell(null);
+      setEditValue('');
       inputRef.current?.blur();
     }
-  }, [commitEdit, raw]);
+  }, [commitEdit, setEditingCell, setEditValue]);
 
-  const displayValue = editing ? editValue : raw;
+  const displayValue = isEditing ? editValue : raw;
 
   return (
     <div className="formula-bar">
@@ -60,17 +62,23 @@ export default function FormulaBar({ selectedCell, cellData, onCommit }) {
           className="formula-bar__input"
           value={displayValue}
           onFocus={handleFocus}
-          onChange={(e) => setEditValue(e.target.value)}
+          onChange={(e) => {
+            setEditValue(e.target.value);
+            updateCursorPosition();
+          }}
+          onSelect={updateCursorPosition}
+          onKeyUp={updateCursorPosition}
+          onMouseUp={updateCursorPosition}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           placeholder={selectedCell ? 'Enter value or formula (e.g., =A1+B2)' : 'Select a cell'}
           disabled={!selectedCell}
           spellCheck={false}
         />
-        {error && !editing && (
+        {error && !isEditing && (
           <span className="formula-bar__error-badge">{error}</span>
         )}
-        {!error && !editing && raw.startsWith('=') && display !== '' && (
+        {!error && !isEditing && raw.startsWith('=') && display !== '' && (
           <span className="formula-bar__result-badge">= {display}</span>
         )}
       </div>

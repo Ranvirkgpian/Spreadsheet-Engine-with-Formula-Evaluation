@@ -7,6 +7,8 @@ export function useSpreadsheet(initialCols = 10, initialRows = 10) {
   const engineRef = useRef(new SpreadsheetEngine(initialCols, initialRows));
   const [cellData, setCellData] = useState({});
   const [selectedCell, setSelectedCell] = useState(null);
+  const [editingCell, setEditingCell] = useState(null);
+  const [editValue, setEditValue] = useState('');
   const [gridSize, setGridSize] = useState({ cols: initialCols, rows: initialRows });
 
   // Undo/Redo history
@@ -99,6 +101,10 @@ export function useSpreadsheet(initialCols = 10, initialRows = 10) {
     cellData,
     selectedCell,
     setSelectedCell,
+    editingCell,
+    setEditingCell,
+    editValue,
+    setEditValue,
     setCellValue,
     getRawValue,
     undo,
